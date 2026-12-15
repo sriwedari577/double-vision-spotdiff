@@ -28,6 +28,14 @@ function announce(text) {
 export function doAction(state, id, now) {
   if (id === 'hint') {
     if (useHint(state, now)) { playHint(); announce(state.message); }
+  } else if (id === 'flicker') {
+    // Clicking the button toggles the comparator hands-free (holding Space
+    // or holding the button is the momentary version; see attachInput).
+    if (state.mode === 'play') {
+      state.flickerLatch = !state.flickerLatch;
+      state.flicker = state.flickerLatch;
+      playClick();
+    }
   } else if (id === 'zoom') {
     state.zoom = !state.zoom;
     playClick();
@@ -99,8 +107,9 @@ export function handleKey(state, key, now) {
     case 'ArrowRight': move(step, 0); return 'move';
     case 'ArrowUp': move(0, -step); return 'move';
     case 'ArrowDown': move(0, step); return 'move';
-    case 'Enter':
     case ' ':
+      return handleKeyDown(state, key, now);
+    case 'Enter':
       if (state.mode === 'play') {
         state.cursor.visible = true;
         const px = PANEL_LEFT_X + state.cursor.x;
@@ -131,8 +140,50 @@ export function handleKey(state, key, now) {
   }
 }
 
+/** Key press: holding Space in play runs the flicker comparator. Outside
+ *  play, Space keeps its old job of advancing cards / starting level 1. */
+export function handleKeyDown(state, key, now) {
+  if (key !== ' ') return handleKey(state, key, now);
+  if (state.mode === 'play') {
+    if (!state.flicker) { state.flicker = true; playClick(); }
+    return 'flicker-on';
+  }
+  if (state.mode === 'title') { doAction(state, 'play', now); return 'play'; }
+  if (state.mode === 'win' || state.mode === 'victory') { doAction(state, 'next', now); return 'next'; }
+  if (state.mode === 'lose') { doAction(state, 'replay', now); return 'replay'; }
+  if (state.mode === 'pause') { doAction(state, 'resume', now); return 'resume'; }
+  return 'ignored';
+}
+
+/** Key release: letting go of Space restores the two still pictures. */
+export function handleKeyUp(state, key) {
+  if (key === ' ' && state.flicker && !state.flickerLatch) {
+    state.flicker = false;
+    return 'flicker-off';
+  }
+  return 'ignored';
+}
+
+/** FLICKER button pressed: comparator on while held, whatever the latch. */
+export function flickerButtonPress(state) {
+  if (state.mode !== 'play') return false;
+  state.flicker = true;
+  return true;
+}
+
+/**
+ * FLICKER button released after `heldMs`: a quick click (< 300 ms) toggles
+ * the hands-free latch; a longer hold was momentary and restores the latch.
+ */
+export function flickerButtonRelease(state, heldMs) {
+  if (heldMs < 300) state.flickerLatch = !state.flickerLatch;
+  state.flicker = state.flickerLatch;
+  return state.flicker ? 'flicker-latched' : 'flicker-off';
+}
+
 /** Wire canvas mouse + window keyboard to the state. */
 export function attachInput(canvas, state, toView) {
+  let flickerButtonHeldAt = 0;
   canvas.addEventListener('pointermove', (ev) => {
     const p = toView(ev);
     const hit = panelAt(p.x, p.y);
@@ -143,13 +194,38 @@ export function attachInput(canvas, state, toView) {
   canvas.addEventListener('pointerdown', (ev) => {
     unlockAudio();
     const p = toView(ev);
+    // Holding the FLICKER button is momentary, like holding Space.
+    const btn = layoutButtons(state).find((b) => b.id === 'flicker'
+      && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+    if (btn && flickerButtonPress(state)) {
+      flickerButtonHeldAt = performance.now();
+      playClick();
+      return;
+    }
     handleClick(state, p.x, p.y, performance.now());
   });
+  const releaseFlickerButton = () => {
+    if (flickerButtonHeldAt) {
+      flickerButtonRelease(state, performance.now() - flickerButtonHeldAt);
+      flickerButtonHeldAt = 0;
+    }
+  };
+  canvas.addEventListener('pointerup', releaseFlickerButton);
+  canvas.addEventListener('pointerleave', releaseFlickerButton);
+  canvas.addEventListener('pointercancel', releaseFlickerButton);
   window.addEventListener('keydown', (ev) => {
     unlockAudio();
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(ev.key)) {
       ev.preventDefault();
     }
-    handleKey(state, ev.key, performance.now());
+    if (ev.key === ' ' && ev.repeat) return; // hold, don't retrigger
+    handleKeyDown(state, ev.key, performance.now());
+  });
+  window.addEventListener('keyup', (ev) => {
+    handleKeyUp(state, ev.key);
+  });
+  window.addEventListener('blur', () => {
+    state.flicker = state.flickerLatch;
+    flickerButtonHeldAt = 0;
   });
 }

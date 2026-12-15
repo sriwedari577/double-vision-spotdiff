@@ -12,6 +12,9 @@ export const VIEW_H = 720;
 export const PANEL_LEFT_X = 36;
 export const PANEL_RIGHT_X = 684;
 export const PANEL_Y = 150;
+// Win card sits below the panel tabs (tab bottom = PANEL_Y + 44) so it
+// never covers the right panel's SPOT THE CHANGES tab.
+export const WIN_CARD = { x: 430, y: 202, w: 420, h: 392 };
 
 const FONT = 'Verdana, Geneva, Tahoma, sans-serif';
 const panelCache = new Map();
@@ -71,35 +74,36 @@ function card(c, x, y, w, h, fill) {
 export function layoutButtons(state) {
   const buttons = [];
   const bar = [
-    ['hint', `HINT (H) · ${state.hintsLeft}`],
-    ['zoom', state.zoom ? 'ZOOM ON (Z)' : 'ZOOM (Z)'],
+    ['hint', `HINT·${state.hintsLeft} (H)`],
+    ['flicker', state.flicker ? '⚡ FLICKER ON' : '⚡ HOLD SPACE'],
+    ['zoom', state.zoom ? 'ZOOM✓ (Z)' : 'ZOOM (Z)'],
     ['pause', 'PAUSE (P)'],
     ['levels', 'LEVELS (L)'],
-    ['contrast', state.highContrast ? 'RINGS: BOLD' : 'RINGS (C)'],
-    ['sound', isMuted() ? 'SOUND OFF' : 'SOUND (M)'],
+    ['contrast', state.highContrast ? 'RINGS✓ (C)' : 'RINGS (C)'],
+    ['sound', isMuted() ? 'MUTED (M)' : 'SOUND (M)'],
   ];
   let x = 1280 - 36;
   for (let i = bar.length - 1; i >= 0; i--) {
-    const w = bar[i][1].length * 9.6 + 30;
+    const w = bar[i][1].length * 8.4 + 24;
     x -= w;
     buttons.push({ id: bar[i][0], label: bar[i][1], x, y: 646, w, h: 42 });
     x -= 10;
   }
   if (state.mode === 'title') {
-    buttons.push({ id: 'play', label: '▶  PLAY LEVEL 1', x: 490, y: 596, w: 300, h: 56, big: true });
+    buttons.push({ id: 'play', label: '▶  PLAY LEVEL 1', x: 490, y: 604, w: 300, h: 52, big: true });
     SCENES.forEach((scene, i) => {
-      const col = i % 3;
-      const row = Math.floor(i / 3);
+      const col = i % 4;
+      const row = Math.floor(i / 4);
       buttons.push({
         id: `level:${i}`, label: scene.name,
-        x: 196 + col * 308, y: 252 + row * 168, w: 284, h: 152, card: true,
+        x: 56 + col * 296, y: 168 + row * 140, w: 280, h: 128, card: true,
       });
     });
   }
   if (state.mode === 'win' || state.mode === 'victory') {
-    buttons.push({ id: 'next', label: state.mode === 'victory' ? 'PLAY AGAIN' : 'NEXT LEVEL ▶', x: 500, y: 498, w: 280, h: 52, big: true });
-    buttons.push({ id: 'replay', label: 'REPLAY', x: 458, y: 562, w: 172, h: 42 });
-    buttons.push({ id: 'levels', label: 'LEVEL MAP', x: 644, y: 562, w: 178, h: 42 });
+    buttons.push({ id: 'next', label: state.mode === 'victory' ? 'PLAY AGAIN' : 'NEXT LEVEL ▶', x: 500, y: 474, w: 280, h: 50, big: true });
+    buttons.push({ id: 'replay', label: 'REPLAY', x: 458, y: 534, w: 172, h: 42 });
+    buttons.push({ id: 'levels', label: 'LEVEL MAP', x: 644, y: 534, w: 178, h: 42 });
   }
   if (state.mode === 'lose') {
     buttons.push({ id: 'replay', label: 'TRY AGAIN', x: 490, y: 478, w: 300, h: 54, big: true });
@@ -115,10 +119,11 @@ export function layoutButtons(state) {
 
 function drawButton(c, b, state) {
   if (b.card) return; // level cards are drawn by the title screen itself
-  const active = (b.id === 'zoom' && state.zoom) || (b.id === 'contrast' && state.highContrast);
+  const active = (b.id === 'zoom' && state.zoom) || (b.id === 'contrast' && state.highContrast)
+    || (b.id === 'flicker' && state.flicker);
   const fill = b.big ? '#22c55e' : active ? '#f4b942' : 'rgba(255,255,255,0.13)';
   pill(c, b.x, b.y, b.w, b.h, fill, b.big ? '#bbf7d0' : 'rgba(255,255,255,0.4)');
-  text(c, b.label, b.x + b.w / 2, b.y + b.h / 2 + 1, b.big ? 23 : 15,
+  text(c, b.label, b.x + b.w / 2, b.y + b.h / 2 + 1, b.big ? 23 : 13.5,
     b.big || active ? '#10241a' : '#ffffff', 'center', 800);
 }
 
@@ -142,23 +147,25 @@ function drawBackdrop(c) {
 function drawHeader(c, state, now) {
   const scene = currentScene(state);
   const remain = remainingCount(state);
-  text(c, 'DOUBLE VISION', 36, 40, 40, '#ffffff', 'left', 900);
-  text(c, `Spot the difference — 6 scenes, ${TOTAL_DIFFERENCES} secrets`,
-    38, 76, 16.5, '#c9c2ff', 'left', 600);
+  text(c, 'DOUBLE VISION', 36, 38, 37, '#ffffff', 'left', 900);
+  text(c, `12 Scenes · ${TOTAL_DIFFERENCES} Differences · Flicker Comparator`,
+    38, 72, 15, '#ffd94d', 'left', 800);
+  text(c, 'Spot the difference — click either picture, both ring it',
+    38, 94, 13, '#c9c2ff', 'left', 600);
   // The big counter: readable in one glance, centre top.
   const counter = `${remain} REMAINING · ${state.found.size} FOUND`;
-  pill(c, 428, 16, 424, 62, remain === 0 ? '#22c55e' : '#ffd94d', '#ffffff');
-  text(c, counter, 640, 48, 31, '#241b52', 'center', 900);
+  pill(c, 466, 16, 392, 62, remain === 0 ? '#22c55e' : '#ffd94d', '#ffffff');
+  text(c, counter, 662, 48, 28, '#241b52', 'center', 900);
   // Timer and score pills, top right.
   const urgent = state.timeLeft <= 30 && state.mode === 'play';
   const blink = urgent && Math.floor(now / 300) % 2 === 0;
-  pill(c, 884, 16, 168, 62, blink ? '#e63946' : 'rgba(255,255,255,0.13)', urgent ? '#ffb3ba' : 'rgba(255,255,255,0.4)');
-  text(c, 'TIME', 968, 32, 12, urgent ? '#ffe3e6' : '#c9c2ff', 'center', 800);
-  text(c, formatTime(state.timeLeft), 968, 58, 30, '#ffffff', 'center', 900);
-  pill(c, 1064, 16, 180, 62, 'rgba(255,255,255,0.13)', 'rgba(255,255,255,0.4)');
-  text(c, 'SCORE', 1154, 32, 12, '#c9c2ff', 'center', 800);
+  pill(c, 872, 16, 164, 62, blink ? '#e63946' : 'rgba(255,255,255,0.13)', urgent ? '#ffb3ba' : 'rgba(255,255,255,0.4)');
+  text(c, 'TIME', 954, 32, 12, urgent ? '#ffe3e6' : '#c9c2ff', 'center', 800);
+  text(c, formatTime(state.timeLeft), 954, 58, 30, '#ffffff', 'center', 900);
+  pill(c, 1050, 16, 194, 62, 'rgba(255,255,255,0.13)', 'rgba(255,255,255,0.4)');
+  text(c, 'SCORE', 1147, 32, 12, '#c9c2ff', 'center', 800);
   text(c, String(state.totalScore + (state.mode === 'win' || state.mode === 'victory' ? 0 : state.score)),
-    1154, 58, 30, '#ffd94d', 'center', 900);
+    1147, 58, 30, '#ffd94d', 'center', 900);
   // Scene strip: level name, progress dots, combo + hints.
   text(c, `${scene.sub.split('·')[0].trim().toUpperCase()} — ${scene.name.toUpperCase()}`,
     38, 116, 21, '#ffffff', 'left', 900);
@@ -249,6 +256,19 @@ function drawPanel(c, state, side, now, shakeX) {
   c.roundRect(px, py, PANEL_W, PANEL_H, 11);
   c.clip();
   c.drawImage(panelCanvas(scene, side), px, py);
+  // Flicker comparator (hold Space): blink the OTHER picture over this one
+  // in place, so every changed object pops while the rest holds still.
+  if (state.flicker && state.mode === 'play') {
+    const phaseOn = Math.floor(now / 280) % 2 === 1;
+    if (phaseOn) {
+      c.globalAlpha = 0.8;
+      c.drawImage(panelCanvas(scene, 1 - side), px, py);
+      c.globalAlpha = 1;
+    }
+    c.strokeStyle = '#f15bb5';
+    c.lineWidth = 6;
+    c.strokeRect(px + 3, py + 3, PANEL_W - 6, PANEL_H - 6);
+  }
   // Hint quadrant pulse on both pictures.
   if (state.hint && now < state.hint.until && state.mode === 'play') {
     const q = state.hint.quadrant;
@@ -269,9 +289,13 @@ function drawPanel(c, state, side, now, shakeX) {
     let pop = 1;
     if (flash) {
       const age = (now - flash.at) / 550;
-      if (age < 1) pop = 1 + 0.55 * (1 - age) * Math.sin(age * Math.PI);
+      if (age >= 0 && age < 1) pop = 1 + 0.55 * (1 - age) * Math.sin(age * Math.PI);
     }
-    drawFoundRing(c, px + diff.x, py + diff.y, Math.max(26, diff.r), state, pop);
+    // Cap the drawn ring so bottom-edge differences ring whole, never
+    // clipped by the panel edge.
+    const rr = Math.min(Math.max(26, diff.r), diff.x, PANEL_W - diff.x,
+      diff.y, PANEL_H - diff.y);
+    drawFoundRing(c, px + diff.x, py + diff.y, rr, state, pop);
   }
   // Keyboard cursor, mirrored on both pictures.
   if (state.cursor.visible && state.mode === 'play') {
@@ -298,10 +322,13 @@ function drawPanel(c, state, side, now, shakeX) {
   }
   c.restore();
   // Panel tab label.
-  const label = side === 0 ? 'ORIGINAL' : 'SPOT THE CHANGES';
-  pill(c, px + 14, py + 12, label.length * 10.4 + 26, 32,
+  const label = state.flicker && state.mode === 'play'
+    ? (side === 0 ? 'ORIGINAL ⇄ CHANGES' : 'CHANGES ⇄ ORIGINAL')
+    : (side === 0 ? 'ORIGINAL' : 'SPOT THE CHANGES');
+  const tabY = state.flicker && state.mode === 'play' ? py + PANEL_H - 46 : py + 12;
+  pill(c, px + 14, tabY, label.length * 10.4 + 26, 32,
     side === 0 ? 'rgba(29,23,69,0.82)' : 'rgba(192,57,43,0.88)', 'rgba(255,255,255,0.7)');
-  text(c, label, px + 27 + (label.length * 10.4) / 2, py + 29, 15, '#ffffff', 'center', 900);
+  text(c, label, px + 27 + (label.length * 10.4) / 2, tabY + 17, 15, '#ffffff', 'center', 900);
 }
 
 function drawMagnifier(c, state) {
@@ -350,14 +377,17 @@ function drawFooter(c, state, now) {
   // Cause -> effect caption, always visible under the pictures, clear of
   // the button row; the find/hint message pill sits in the gap below the
   // panels so it never covers a ring or a still-hidden difference.
-  text(c, 'Click EITHER picture → both ring it.', 38, 656, 19, '#ffffff', 'left', 800);
-  text(c, 'Wrong click → −5 seconds. Hint = quadrant.', 38, 680, 15.5, '#ffb3ba', 'left', 700);
-  text(c, 'Mouse: click · Arrows + Enter: keyboard cursor · H hint · Z zoom · P pause · L levels · C bold rings · M sound',
-    38, 706, 13.5, '#9d94e8', 'left', 600);
-  if (state.message && now < state.messageUntil && state.mode === 'play') {
-    const w = Math.min(760, state.message.length * 11.4 + 44);
-    pill(c, 640 - w / 2, 588, w, 40, 'rgba(20,16,48,0.94)', '#ffd94d');
-    text(c, state.message, 640, 609, 17.5, '#ffe9a8', 'center', 800);
+  text(c, 'Click EITHER picture → both ring it.', 38, 652, 18, '#ffffff', 'left', 800);
+  text(c, 'Hold SPACE → flicker: changes pop!', 38, 676, 15.5, '#ff9ecb', 'left', 800);
+  text(c, 'Wrong click → −5 seconds · Mouse click · Arrows + Enter cursor · Hold Space flicker · H hint · Z zoom · P pause · L levels · C bold rings · M sound',
+    38, 706, 13, '#9d94e8', 'left', 600);
+  if (state.mode === 'play') {
+    const live = state.message && now < state.messageUntil;
+    const msg = live ? state.message
+      : `${remainingCount(state)} still hiding — click either picture, or hold SPACE to flicker`;
+    const w = Math.min(760, msg.length * 11.4 + 44);
+    pill(c, 640 - w / 2, 588, w, 40, 'rgba(20,16,48,0.94)', live ? '#ffd94d' : 'rgba(255,255,255,0.35)');
+    text(c, msg, 640, 609, 17.5, live ? '#ffe9a8' : '#c9c2ff', 'center', 800);
   }
 }
 
@@ -384,36 +414,34 @@ function drawStars(c, cx, cy, earned, size) {
 }
 
 function drawTitle(c, state) {
-  c.fillStyle = 'rgba(14,10,38,0.86)';
-  c.fillRect(0, 0, VIEW_W, VIEW_H);
-  text(c, 'DOUBLE VISION', 640, 66, 58, '#ffffff', 'center', 900);
-  text(c, 'Two near-identical pictures. Click every difference before the clock runs out!',
-    640, 112, 20, '#ffd94d', 'center', 800);
-  text(c, '6 hand-drawn scenes · 51 differences · hints, zoom lens, combos and stars',
-    640, 142, 17, '#c9c2ff', 'center', 600);
-  text(c, 'CHOOSE A SCENE', 640, 196, 17, '#ffffff', 'center', 900);
+  text(c, 'DOUBLE VISION', 640, 48, 50, '#ffffff', 'center', 900);
+  text(c, `12 Scenes · ${TOTAL_DIFFERENCES} Differences · Flicker Comparator (hold Space)`,
+    640, 90, 21, '#ffd94d', 'center', 900);
+  text(c, 'Two near-identical pictures — click every difference before the clock runs out. Hints, zoom lens, combos, stars.',
+    640, 118, 15.5, '#c9c2ff', 'center', 600);
+  text(c, 'CHOOSE A SCENE — FINISH ONE TO UNLOCK THE NEXT', 640, 146, 15, '#ffffff', 'center', 900);
   SCENES.forEach((scene, i) => {
-    const col = i % 3;
-    const row = Math.floor(i / 3);
-    const x = 196 + col * 308;
-    const y = 252 + row * 168;
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const x = 56 + col * 296;
+    const y = 168 + row * 140;
     const locked = i >= state.unlocked;
-    card(c, x, y, 284, 152, locked ? 'rgba(40,34,80,0.95)' : '#2c2260');
+    card(c, x, y, 280, 128, locked ? 'rgba(40,34,80,0.95)' : '#2c2260');
     c.save();
     c.beginPath();
-    c.roundRect(x + 10, y + 10, 264, 92, 10);
+    c.roundRect(x + 9, y + 8, 262, 74, 9);
     c.clip();
-    c.drawImage(panelCanvas(scene, 0), x + 10, y + 10, 264, 92);
+    c.drawImage(panelCanvas(scene, 0), x + 9, y + 8, 262, 74);
     if (locked) {
       c.fillStyle = 'rgba(20,16,48,0.62)';
-      c.fillRect(x + 10, y + 10, 264, 92);
+      c.fillRect(x + 9, y + 8, 262, 74);
     }
     c.restore();
-    text(c, `${i + 1}. ${scene.name}`, x + 16, y + 122, 18, '#ffffff', 'left', 900);
-    text(c, `${scene.diffs.length} to find`, x + 268, y + 122, 15, '#ffd94d', 'right', 800);
-    if (locked) text(c, 'LOCKED — finish the scene before', x + 16, y + 142, 12.5, '#9d94e8', 'left', 700);
-    else if (state.stars[i] > 0) drawStars(c, x + 52, y + 140, state.stars[i], 9);
-    else text(c, scene.sub.split('·')[1].trim(), x + 16, y + 142, 12.5, '#9d94e8', 'left', 600);
+    text(c, `${i + 1}. ${scene.name}`, x + 14, y + 98, scene.name.length > 17 ? 14.5 : 16.5, '#ffffff', 'left', 900);
+    text(c, `${scene.diffs.length} to find`, x + 266, y + 98, 14, '#ffd94d', 'right', 800);
+    if (locked) text(c, 'LOCKED — finish the scene before', x + 14, y + 118, 12, '#9d94e8', 'left', 700);
+    else if (state.stars[i] > 0) drawStars(c, x + 50, y + 117, state.stars[i], 8.5);
+    else text(c, scene.sub.split('·')[1].trim(), x + 14, y + 118, 12, '#9d94e8', 'left', 600);
   });
 }
 
@@ -440,13 +468,14 @@ function drawEndCard(c, state) {
     text(c, `Score ${state.score}`, 640, 388, 30, '#ffd94d', 'center', 900);
     return;
   }
-  // win / victory — compact card, finished panels visible either side
-  card(c, 430, 154, 420, 468, '#2c2260');
-  const title = state.mode === 'victory' ? 'ALL SCENES SOLVED!' : 'LEVEL COMPLETE!';
-  text(c, title, 640, 204, state.mode === 'victory' ? 33 : 40, '#7bf1a8', 'center', 900);
+  // win / victory — compact card below the panel tabs, finished panels
+  // and every ring visible either side, tabs never covered.
+  card(c, WIN_CARD.x, WIN_CARD.y, WIN_CARD.w, WIN_CARD.h, '#2c2260');
+  const title = state.mode === 'victory' ? 'ALL 12 SCENES SOLVED!' : 'LEVEL COMPLETE!';
+  text(c, title, 640, 242, state.mode === 'victory' ? 32 : 38, '#7bf1a8', 'center', 900);
   text(c, `${scene.name} — all ${scene.diffs.length} differences ringed`,
-    640, 240, 17, '#ffffff', 'center', 700);
-  drawStars(c, 640, 296, state.stars[state.levelIdx], 27);
+    640, 274, 17, '#ffffff', 'center', 700);
+  drawStars(c, 640, 318, state.stars[state.levelIdx], 24);
   const rows = [
     ['Time left', formatTime(state.timeLeft)],
     ['Best combo', `×${Math.max(1, state.bestCombo)}`],
@@ -456,7 +485,7 @@ function drawEndCard(c, state) {
     ['Total score', String(state.totalScore)],
   ];
   rows.forEach(([label, value], i) => {
-    const y = 348 + i * 24;
+    const y = 356 + i * 21;
     text(c, label, 500, y, 16.5, '#c9c2ff', 'left', 600);
     text(c, value, 780, y, 16.5, '#ffffff', 'right', 900);
   });
@@ -465,6 +494,14 @@ function drawEndCard(c, state) {
 /** Draw one full frame. `now` is a millisecond timestamp. */
 export function drawFrame(c, state, now) {
   drawBackdrop(c);
+  if (state.mode === 'title') {
+    drawTitle(c, state);
+    for (const b of layoutButtons(state)) {
+      if (b.y >= 646) continue;
+      drawButton(c, b, state);
+    }
+    return;
+  }
   const shaking = now < state.shakeUntil;
   const shakeX = shaking ? Math.sin(now / 18) * 7 : 0;
   drawHeader(c, state, now);
@@ -476,10 +513,13 @@ export function drawFrame(c, state, now) {
   text(c, String(remain), 640, 338, 42, '#ffd94d', 'center', 900);
   text(c, 'LEFT', 640, 372, 14, '#ffffff', 'center', 900);
   text(c, `${state.found.size}/${currentScene(state).diffs.length}`, 640, 402, 16, '#7bf1a8', 'center', 900);
+  if (state.flicker && state.mode === 'play') {
+    pill(c, 452, 158, 376, 38, '#f15bb5', '#ffffff');
+    text(c, '⚡ FLICKER COMPARATOR — HOLD SPACE', 640, 178, 16.5, '#2a0a1e', 'center', 900);
+  }
   drawMagnifier(c, state);
   drawFooter(c, state, now);
-  if (state.mode === 'title') drawTitle(c, state);
-  else if (state.mode !== 'play') drawEndCard(c, state);
+  if (state.mode !== 'play') drawEndCard(c, state);
   for (const b of layoutButtons(state)) {
     if (state.mode !== 'play' && b.y >= 646) continue; // overlays own the screen
     drawButton(c, b, state);

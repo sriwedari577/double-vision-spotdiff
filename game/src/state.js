@@ -23,6 +23,8 @@ export function createState() {
     timeLeft: SCENES[0].time,
     elapsed: 0,
     zoom: false,
+    flicker: false, // hold Space: blink comparator overlays the panels
+    flickerLatch: false, // quick-clicked FLICKER button: hands-free on
     highContrast: false,
     cursor: { x: 280, y: 215, visible: false },
     mouse: { x: -999, y: -999, panel: -1 },
@@ -55,6 +57,8 @@ export function startLevel(state, idx) {
   state.mistakes = 0;
   state.hintsLeft = HINTS_PER_LEVEL;
   state.hint = null;
+  state.flicker = false;
+  state.flickerLatch = false;
   state.timeLeft = currentScene(state).time;
   state.elapsed = 0;
   state.flashes = [];

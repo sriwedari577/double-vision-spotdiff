@@ -613,7 +613,7 @@ function paintOasis(c, f) {
 export const oasisScene = {
   id: 'oasis',
   name: 'Desert Oasis',
-  sub: 'Level 6 · the hardest hunt, ten to find',
+  sub: 'Level 6 · ten secrets in the sand',
   time: 155,
   paint: paintOasis,
   base: {

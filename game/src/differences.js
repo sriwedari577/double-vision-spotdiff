@@ -3,9 +3,13 @@
 
 import { harbourScene, alpineScene, observatoryScene } from './scenes-a.js';
 import { reefScene, fairScene, oasisScene } from './scenes-b.js';
+import {
+  cityScene, farmScene, rocketScene, jungleScene, bakeryScene, blossomScene,
+} from './scenes-c.js';
 
 export const SCENES = [
   harbourScene, alpineScene, observatoryScene, reefScene, fairScene, oasisScene,
+  cityScene, farmScene, rocketScene, jungleScene, bakeryScene, blossomScene,
 ];
 
 export const TOTAL_DIFFERENCES = SCENES.reduce((n, s) => n + s.diffs.length, 0);
